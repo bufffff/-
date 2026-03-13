@@ -30,7 +30,7 @@
     <!-- 资源与运行状态（结合业务数据进行概览） -->
     <div class="subsection">资源与运行状态</div>
     <el-row :gutter="20">
-      <el-col :xs="24" :md="8">
+      <el-col :xs="24" :md="12">
         <el-card>
           <template #header>
             <div class="card-header"><span>资源占用</span></div>
@@ -43,7 +43,7 @@
           </el-descriptions>
         </el-card>
       </el-col>
-      <el-col :xs="24" :md="8">
+      <el-col :xs="24" :md="12">
         <el-card>
           <template #header>
             <div class="card-header"><span>运行状态</span></div>
@@ -54,18 +54,6 @@
             <el-descriptions-item label="考试场次">{{ platformStats.exams }}</el-descriptions-item>
             <el-descriptions-item label="学习笔记数（抽样）">{{ platformStats.notes }}</el-descriptions-item>
           </el-descriptions>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :md="8">
-        <el-card>
-          <template #header>
-            <div class="card-header"><span>运维操作</span></div>
-          </template>
-          <el-space direction="vertical" style="width: 100%">
-            <el-button type="primary" @click="backup">立即备份</el-button>
-            <el-button type="warning" @click="restart">重启服务</el-button>
-            <el-button type="danger" @click="clearCache">清理缓存</el-button>
-          </el-space>
         </el-card>
       </el-col>
     </el-row>
@@ -162,9 +150,6 @@ onMounted(() => {
   loadSystemStats()
 })
 
-const backup = () => ElMessage.success('已触发备份任务（示例）')
-const restart = () => ElMessage.info('已触发服务重启（示例）')
-const clearCache = () => ElMessage.success('缓存清理完成（示例）')
 </script>
 
 <style scoped>

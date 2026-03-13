@@ -18,11 +18,15 @@ public class MessageController {
     private final JwtUtil jwtUtil;
 
     /**
-     * 按课程获取讨论 / 答疑消息列表
+     * 按课程获取讨论 / 答疑消息列表，支持可选分页参数 page/size
      */
     @GetMapping
-    public ResponseEntity<?> list(@RequestParam Long courseId) {
-        List<Map<String, Object>> list = messageService.listByCourse(courseId);
+    public ResponseEntity<?> list(
+        @RequestParam Long courseId,
+        @RequestParam(required = false) Integer page,
+        @RequestParam(required = false) Integer size
+    ) {
+        List<Map<String, Object>> list = messageService.listByCourse(courseId, page, size);
         return ResponseEntity.ok(list);
     }
 

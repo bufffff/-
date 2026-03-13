@@ -126,7 +126,6 @@
             <el-button type="warning" @click="goContent">内容审核</el-button>
             <el-button @click="goInteraction">互动内容</el-button>
             <el-button type="info" @click="goMonitor">系统监控</el-button>
-            <el-button @click="backup">立即备份</el-button>
           </el-space>
         </el-card>
       </el-col>
@@ -401,7 +400,6 @@ const goCourses = () => router.push('/admin/courses')
 const goContent = () => router.push('/admin/content')
 const goInteraction = () => router.push('/admin/interaction')
 const goMonitor = () => router.push('/admin/monitor')
-const backup = () => ElMessage.success('已触发备份任务（示例）')
 </script>
 
 <style scoped>

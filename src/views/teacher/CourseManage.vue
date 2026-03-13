@@ -50,6 +50,8 @@
               action="#"
               :show-file-list="false"
               :before-upload="beforeUpload"
+              :auto-upload="false"
+              accept="image/*"
             >
               <img v-if="form.cover" :src="form.cover" class="cover-preview" />
               <el-icon v-else class="cover-uploader-icon"><Plus /></el-icon>
@@ -69,12 +71,12 @@
         </el-form-item>
         <el-form-item label="课程分类" prop="category">
           <el-select v-model="form.category" placeholder="请选择分类" style="width: 100%">
-            <el-option label="前端开发" value="frontend" />
-            <el-option label="后端开发" value="backend" />
-            <el-option label="移动开发" value="mobile" />
-            <el-option label="数据科学" value="data" />
-            <el-option label="人工智能" value="ai" />
-            <el-option label="其他" value="other" />
+            <el-option label="编程" value="编程" />
+            <el-option label="通识" value="通识" />
+            <el-option label="数学" value="数学" />
+            <el-option label="外语" value="外语" />
+            <el-option label="计算机" value="计算机" />
+            <el-option label="其他" value="其他" />
           </el-select>
         </el-form-item>
         <el-form-item label="课程价格">

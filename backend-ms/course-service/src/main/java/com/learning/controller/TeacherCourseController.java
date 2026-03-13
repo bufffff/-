@@ -71,6 +71,18 @@ public class TeacherCourseController {
         return ResponseEntity.ok(courseService.getChapters(id));
     }
 
+    /**
+     * 教师查看自己课程下学生的学习进度与学情（用于 /teacher/students 页面）
+     */
+    @GetMapping("/students/progress")
+    public ResponseEntity<?> studentsProgress(
+        @RequestHeader(value = "Authorization", required = false) String authHeader,
+        @RequestParam(required = false) Long courseId
+    ) {
+        Long teacherId = requireTeacherId(authHeader);
+        return ResponseEntity.ok(courseService.listStudentProgress(teacherId, courseId));
+    }
+
     @PostMapping("/chapters")
     public ResponseEntity<?> upsertChapter(
         @RequestHeader(value = "Authorization", required = false) String authHeader,

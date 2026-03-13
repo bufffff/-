@@ -54,23 +54,51 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import api from '@/api'
 
 const filterType = ref('all')
 const detailVisible = ref(false)
 const currentRow = ref(null)
 
-const auditList = ref([
-  { id: 1, type: '课程', title: '前端性能优化', owner: '李老师', submittedAt: '2024-01-12 10:12', risk: 'medium' },
-  { id: 2, type: '试题', title: 'Vue 响应式原理 单选题', owner: '张老师', submittedAt: '2024-01-12 09:50', risk: 'low' },
-  { id: 3, type: '讨论', title: '“如何理解依赖收集”', owner: '王同学', submittedAt: '2024-01-12 09:20', risk: 'high' }
-])
+// 审核列表：从后端 /api/messages/admin 拉取最近互动内容（课程讨论 + 私信）
+const auditList = ref([])
+
+const loadAuditList = async () => {
+  try {
+    const res = await api.get('/messages/admin')
+    const list = res.data || []
+    auditList.value = list.map((m) => {
+      const content = m.content || ''
+      const len = content.length
+      let risk = 'low'
+      if (len > 200) risk = 'high'
+      else if (len > 80) risk = 'medium'
+      return {
+        id: m.id,
+        raw: m,
+        // 后端提供的 typeLabel：课程答疑 / 讨论 / 即时消息
+        type: m.typeLabel || '讨论',
+        title: len > 40 ? content.slice(0, 40) + '...' : content,
+        owner: m.userName || '',
+        submittedAt: m.time || '',
+        risk
+      }
+    })
+  } catch (e) {
+    console.error('加载内容审核列表失败', e)
+    ElMessage.error('加载内容审核列表失败，请稍后重试')
+  }
+}
 
 const filteredList = computed(() => {
   if (filterType.value === 'all') return auditList.value
-  const map = { course: '课程', question: '试题', discussion: '讨论' }
-  return auditList.value.filter(item => item.type === map[filterType.value])
+  // 目前后台审核主要针对「讨论/答疑/即时消息」，因此课程/试题类型暂无数据
+  if (filterType.value === 'discussion') {
+    return auditList.value
+  }
+  return []
 })
 
 const viewDetail = (row) => {
@@ -79,18 +107,31 @@ const viewDetail = (row) => {
 }
 
 const approve = (row) => {
+  // 目前通过操作仅在前端移除，真正的“通过”表示已人工检查无需再处理
   auditList.value = auditList.value.filter(i => i.id !== row.id)
   ElMessage.success('已通过')
 }
 
-const reject = (row) => {
-  auditList.value = auditList.value.filter(i => i.id !== row.id)
-  ElMessage.warning('已拒绝')
+const reject = async (row) => {
+  try {
+    // 拒绝即删除该条消息，调用后端删除接口
+    await api.delete(`/messages/${row.id}`)
+    auditList.value = auditList.value.filter(i => i.id !== row.id)
+    ElMessage.warning('已拒绝并删除该内容')
+  } catch (e) {
+    console.error('删除内容失败', e)
+    ElMessage.error(e?.response?.data?.message || '删除失败')
+  }
 }
 
 const mute = (row) => {
-  ElMessage.info(`已对 ${row.owner} 进行禁言（示例）`)
+  // 当前未实现禁言后端逻辑，这里仅作提示
+  ElMessage.info(`已对 ${row.owner} 进行禁言（占位提示，可后续接入真实接口）`)
 }
+
+onMounted(() => {
+  loadAuditList()
+})
 </script>
 
 <style scoped>

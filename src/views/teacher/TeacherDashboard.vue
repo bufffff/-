@@ -217,14 +217,27 @@ const loadDashboard = async () => {
     const myExams = allExams.filter(e => myCourseIds.includes(e.courseId))
     stats.value.tests = myExams.length
 
-    // 简单构造考试列表（均分与提交人数需要后端聚合，这里先展示基础信息）
-    examList.value = myExams.map(e => ({
-      id: e.id,
-      title: e.title,
-      course: myCourseTitleMap[e.courseId] || '未知课程',
-      avgScore: '-', // 需要后端提供聚合统计时再替换
-      submitCount: '-' // 同上
-    }))
+    // 调用后端聚合接口，获取每张试卷的提交人数与均分
+    const examStatsMap = {}
+    for (const e of myExams) {
+      try {
+        const res = await api.get(`/exams/${e.id}/stats`)
+        examStatsMap[e.id] = res.data || {}
+      } catch {
+        // 单张试卷统计失败时忽略，避免影响整体页面
+      }
+    }
+
+    examList.value = myExams.map(e => {
+      const st = examStatsMap[e.id] || {}
+      return {
+        id: e.id,
+        title: e.title,
+        course: myCourseTitleMap[e.courseId] || '未知课程',
+        avgScore: st.avgScore ?? '-',
+        submitCount: st.submitCount ?? '-'
+      }
+    })
 
     // 3. 课程表：使用真实课程与选课人数
     courseList.value = myCourses.map(c => ({

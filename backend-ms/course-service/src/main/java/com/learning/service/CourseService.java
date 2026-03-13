@@ -5,9 +5,13 @@ import com.learning.dto.CourseUpsertRequest;
 import com.learning.entity.Chapter;
 import com.learning.entity.Course;
 import com.learning.entity.User;
+import com.learning.entity.Enrollment;
+import com.learning.entity.LearningProgress;
 import com.learning.repository.ChapterRepository;
 import com.learning.repository.CourseRepository;
 import com.learning.repository.UserRepository;
+import com.learning.repository.EnrollmentRepository;
+import com.learning.repository.LearningProgressRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +28,8 @@ public class CourseService {
     private final CourseRepository courseRepository;
     private final ChapterRepository chapterRepository;
     private final UserRepository userRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final LearningProgressRepository learningProgressRepository;
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listByTeacher(Long teacherId) {
@@ -194,6 +200,81 @@ public class CourseService {
             c.setStatus(Course.Status.pending);
         }
         courseRepository.save(c);
+    }
+
+    /**
+     * 教师维度：查看自己课程下学生的学习进度概览（用于 /teacher/students 页面）
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listStudentProgress(Long teacherId, Long courseId) {
+        // 先找到当前教师的课程列表
+        List<Course> courses = courseRepository.findByTeacherId(teacherId);
+        if (courseId != null) {
+            courses = courses.stream()
+                .filter(c -> courseId.equals(c.getId()))
+                .toList();
+        }
+        if (courses.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, List<Chapter>> chapterMap = new HashMap<>();
+        for (Course c : courses) {
+            chapterMap.put(c.getId(), chapterRepository.findByCourseIdOrderByOrderNumAsc(c.getId()));
+        }
+
+        List<Map<String, Object>> result = new java.util.ArrayList<>();
+
+        for (Course c : courses) {
+                List<Enrollment> enrollments = enrollmentRepository.findByCourseId(c.getId());
+            List<Chapter> chapters = chapterMap.getOrDefault(c.getId(), List.of());
+            int totalChapters = chapters.size();
+
+            for (Enrollment en : enrollments) {
+                Long studentId = en.getUserId();
+                User stu = userRepository.findById(studentId).orElse(null);
+                if (stu == null) continue;
+
+                int completedChapters = 0;
+                int totalStudyTime = 0;
+                List<Map<String, Object>> chapterProgressList = new java.util.ArrayList<>();
+                for (Chapter ch : chapters) {
+                    LearningProgress p = learningProgressRepository
+                        .findByUserIdAndChapterId(studentId, ch.getId())
+                        .orElse(null);
+                    int progress = p != null && p.getProgress() != null ? p.getProgress() : 0;
+                    int duration = p != null && p.getStudyDuration() != null ? p.getStudyDuration() : 0;
+                    if (progress >= 100) completedChapters++;
+                    totalStudyTime += duration;
+
+                    Map<String, Object> cp = new HashMap<>();
+                    cp.put("id", ch.getId());
+                    cp.put("title", ch.getTitle());
+                    cp.put("progress", progress);
+                    cp.put("studyTime", duration);
+                    cp.put("duration", ch.getVideoDuration() != null ? ch.getVideoDuration() : 0);
+                    chapterProgressList.add(cp);
+                }
+
+                Map<String, Object> row = new HashMap<>();
+                row.put("id", studentId);
+                row.put("studentId", studentId);
+                row.put("name", stu.getRealName() != null ? stu.getRealName() : stu.getUsername());
+                row.put("courseId", c.getId());
+                row.put("course", c.getTitle());
+                row.put("progress", en.getProgress() != null ? en.getProgress() : 0);
+                row.put("completedChapters", completedChapters);
+                row.put("totalChapters", totalChapters);
+                row.put("totalStudyTime", totalStudyTime);
+                row.put("lastActive", en.getLastStudyTime());
+                row.put("chapters", chapterProgressList);
+                row.put("exams", java.util.Collections.emptyList());
+
+                result.add(row);
+            }
+        }
+
+        return result;
     }
 
     private Map<String, Object> toCourseMap(Course c) {

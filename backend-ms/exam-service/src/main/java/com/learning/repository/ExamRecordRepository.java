@@ -12,5 +12,7 @@ public interface ExamRecordRepository extends JpaRepository<ExamRecord, Long> {
     List<ExamRecord> findByUserIdOrderBySubmittedAtDesc(Long userId);
 
     List<ExamRecord> findByUserIdAndExamId(Long userId, Long examId);
+
+    List<ExamRecord> findByExamId(Long examId);
 }
 

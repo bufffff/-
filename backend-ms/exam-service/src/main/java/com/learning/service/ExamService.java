@@ -184,6 +184,41 @@ public class ExamService {
         return m;
     }
 
+    /**
+     * 统计某张试卷的提交人数与分数情况（教师维度使用）
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> getExamStats(Long examId) {
+        Exam exam = examRepository.findById(examId)
+            .orElseThrow(() -> new RuntimeException("测试不存在"));
+        List<ExamRecord> records = examRecordRepository.findByExamId(examId);
+        int submitCount = records.size();
+        if (submitCount == 0) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("examId", examId);
+            m.put("title", exam.getTitle());
+            m.put("submitCount", 0);
+            m.put("avgScore", 0);
+            m.put("maxScore", 0);
+            m.put("minScore", 0);
+            return m;
+        }
+        int sum = records.stream().mapToInt(r -> r.getScore() != null ? r.getScore() : 0).sum();
+        int max = records.stream().mapToInt(r -> r.getScore() != null ? r.getScore() : 0).max().orElse(0);
+        int min = records.stream().mapToInt(r -> r.getScore() != null ? r.getScore() : 0).min().orElse(0);
+        BigDecimal avg = BigDecimal.valueOf(sum * 1.0 / submitCount)
+            .setScale(2, RoundingMode.HALF_UP);
+
+        Map<String, Object> m = new HashMap<>();
+        m.put("examId", examId);
+        m.put("title", exam.getTitle());
+        m.put("submitCount", submitCount);
+        m.put("avgScore", avg.doubleValue());
+        m.put("maxScore", max);
+        m.put("minScore", min);
+        return m;
+    }
+
     private Map<String, Object> toExamMap(Exam e) {
         Map<String, Object> m = new HashMap<>();
         m.put("id", e.getId());

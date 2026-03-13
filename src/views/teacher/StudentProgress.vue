@@ -108,86 +108,55 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
+const router = useRouter()
+
 const selectedCourse = ref('all')
+const loading = ref(false)
 
-const courseOptions = [
-  { label: '全部课程', value: 'all' },
-  { label: 'Vue.js 从入门到精通', value: 'vue' },
-  { label: '前端工程化实践', value: 'fe' }
-]
+const courseOptions = ref([{ label: '全部课程', value: 'all' }])
+const studentList = ref([])
 
-const studentList = ref([
-  {
-    id: 1,
-    name: '李同学',
-    course: 'Vue.js 从入门到精通',
-    courseKey: 'vue',
-    progress: 72,
-    completedChapters: 3,
-    totalChapters: 4,
-    totalStudyTime: 3240, // 秒
-    lastActive: '今天 09:20',
-    chapters: [
-      { id: 11, title: '1.1 环境搭建', progress: 100, studyTime: 630, duration: 630 },
-      { id: 12, title: '1.2 第一个程序', progress: 100, studyTime: 525, duration: 525 },
-      { id: 21, title: '2.1 响应式系统', progress: 85, studyTime: 782, duration: 920 },
-      { id: 22, title: '2.2 组件开发', progress: 0, studyTime: 0, duration: 1210 }
-    ],
-    exams: [
-      { id: 1, title: 'Vue 基础测验', score: 85 },
-      { id: 2, title: '组件测验', score: 78 }
+const loadCoursesAndStudents = async () => {
+  try {
+    loading.value = true
+    const { default: api } = await import('@/api/index')
+    // 1. 先获取当前教师的课程列表
+    const courseRes = await api.get('/teacher/courses')
+    const courses = courseRes.data || []
+    courseOptions.value = [
+      { label: '全部课程', value: 'all' },
+      ...courses.map(c => ({
+        label: c.title || c.name,
+        value: c.id
+      }))
     ]
-  },
-  {
-    id: 2,
-    name: '王同学',
-    course: '前端工程化实践',
-    courseKey: 'fe',
-    progress: 54,
-    completedChapters: 2,
-    totalChapters: 5,
-    totalStudyTime: 2100,
-    lastActive: '昨天 21:10',
-    chapters: [
-      { id: 1, title: '第一章：工具链配置', progress: 100, studyTime: 1200, duration: 1200 },
-      { id: 2, title: '第二章：构建优化', progress: 60, studyTime: 900, duration: 1500 },
-      { id: 3, title: '第三章：代码规范', progress: 0, studyTime: 0, duration: 800 },
-      { id: 4, title: '第四章：测试框架', progress: 0, studyTime: 0, duration: 1000 },
-      { id: 5, title: '第五章：部署流程', progress: 0, studyTime: 0, duration: 1100 }
-    ],
-    exams: [
-      { id: 1, title: '构建工具测验', score: 74 }
-    ]
-  },
-  {
-    id: 3,
-    name: '张同学',
-    course: 'Vue.js 从入门到精通',
-    courseKey: 'vue',
-    progress: 100,
-    completedChapters: 4,
-    totalChapters: 4,
-    totalStudyTime: 3285,
-    lastActive: '今天 14:30',
-    chapters: [
-      { id: 11, title: '1.1 环境搭建', progress: 100, studyTime: 630, duration: 630 },
-      { id: 12, title: '1.2 第一个程序', progress: 100, studyTime: 525, duration: 525 },
-      { id: 21, title: '2.1 响应式系统', progress: 100, studyTime: 920, duration: 920 },
-      { id: 22, title: '2.2 组件开发', progress: 100, studyTime: 1210, duration: 1210 }
-    ],
-    exams: [
-      { id: 1, title: 'Vue 基础测验', score: 92 },
-      { id: 2, title: '组件测验', score: 88 }
-    ]
+    // 2. 再获取学生学习进度数据
+    await loadStudents()
+  } catch (e) {
+    console.error('加载学情数据失败', e)
+    ElMessage.error('加载学情数据失败，请稍后重试')
+  } finally {
+    loading.value = false
   }
-])
+}
+
+const loadStudents = async () => {
+  const { default: api } = await import('@/api/index')
+  const params = {}
+  if (selectedCourse.value !== 'all') {
+    params.courseId = selectedCourse.value
+  }
+  const res = await api.get('/teacher/students/progress', { params })
+  studentList.value = Array.isArray(res.data) ? res.data : []
+}
 
 const filteredStudents = computed(() => {
   if (selectedCourse.value === 'all') return studentList.value
-  return studentList.value.filter(s => s.courseKey === selectedCourse.value)
+  return studentList.value.filter(s => s.courseId === selectedCourse.value)
 })
 
 // 教学数据汇总：选课人数、学生总体进度、各课程选课人数
@@ -230,12 +199,17 @@ const getScoreClass = (score) => {
 }
 
 const viewDetail = (row) => {
-  ElMessage.info(`查看 ${row.name} 的详细学习报告（功能待完善）`)
+  ElMessage.info(`已加载 ${row.name} 在「${row.course}」的详细章节进度，请展开该行查看。`)
 }
 
 const sendMessage = (row) => {
-  ElMessage.info(`已向 ${row.name} 发送消息（示例）`)
+  // 跳转到即时通讯页面，后续可在 IM 中选择该学生对话
+  router.push('/im')
 }
+
+onMounted(() => {
+  loadCoursesAndStudents()
+})
 </script>
 
 <style scoped>

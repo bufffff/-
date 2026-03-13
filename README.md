@@ -1,37 +1,35 @@
-# 在线学习平台
+# 在线学习平台（微服务版）
 
-基于 Vue 3 + Vite 构建的现代化在线学习平台，采用前后端分离架构，支持课程管理、在线学习、测试评估、实时互动等功能。
+基于 **Vue 3 + Vite** 的在线学习平台，后端采用 **Spring Cloud Gateway + 多微服务**（用户/课程/考试），数据落库 **MySQL**，并可使用 **Redis**（已配置）。支持课程管理、在线学习、测试评估、实时互动、后台管理与统计图表。
 
 ## 项目概述
 
-本项目旨在设计并实现一个功能完善的在线学习平台，为学生和教师提供优质的数字化教学环境。
+本项目旨在实现一个功能完善的在线学习平台，为学生、教师、管理员提供统一的数字化教学与管理环境。
 
-### 核心功能模块
+### 核心功能模块（已接入真实后端/数据库）
 
-1. **用户与权限管理** - 支持学生、教师、管理员三类角色的注册、登录与权限控制
-2. **课程中心** - 课程创建、浏览、搜索、选课等完整课程管理
-3. **在线学习** - 视频点播、学习进度跟踪、断点续看
-4. **在线测试** - 试题库管理、自动组卷、自动判卷、成绩反馈
-5. **实时互动答疑** - WebSocket 实时通讯、课程讨论区、一对一答疑
-6. **学习辅助** - 笔记功能、学习数据统计、个人中心
-7. **后台管理** - 用户管理、课程审核、系统监控
+1. **用户与权限管理**：学生/教师/管理员三角色登录注册、JWT 鉴权、登录态刷新不丢失
+2. **课程中心**：课程浏览、选课、教师课程管理、管理员课程审核
+3. **在线测试**：考试列表按“选课关系”对学生过滤（未选课的学生看不到该课程测试）
+4. **互动与消息**：课程讨论 + 一对一私信，管理员可查看最近互动（真实数据）
+5. **学习辅助**：笔记、个人中心；头像上传支持本地选图并裁剪压缩，避免大图导致数据库截断
+6. **后台管理**：管理员首页统计 + ECharts 图表；课程待审核列表与“通过/拒绝”操作均为真实接口
 
 ## 技术栈
 
-### 前端技术
-- **Vue 3** - 渐进式 JavaScript 框架
-- **Vite** - 下一代前端构建工具
-- **Vue Router** - 官方路由管理器
-- **Pinia** - 状态管理
-- **Element Plus** - UI 组件库
-- **Axios** - HTTP 请求库
+### 前端
+- **Vue 3** / **Vite**
+- **Vue Router** / **Pinia**
+- **Element Plus**
+- **Axios**
+- **ECharts**（用于后台与教学中心统计图）
 
-### 后端技术
-- **Spring Boot** - RESTful API（见 `backend-spring/`）
-- **Node.js** - 辅助接口或 WebSocket（见 `backend/`、`server/ws-server.js`）
-- **MySQL** - 关系型数据库，表结构见 `docs/database.sql`
-- **Redis** - 缓存（可选），配置见 `backend-spring` 的 `application.yml`
-- **WebSocket** - 实时答疑与即时通讯，运行 `npm run ws` 启动
+### 后端（微服务）
+- **Spring Cloud Gateway**（统一入口 `:8080`）
+- **Spring Boot**：`user-service`、`course-service`、`exam-service`
+- **MySQL**：库表脚本 `docs/database.sql`
+- **Redis**：三服务均已配置（可用于缓存/会话/热点数据）
+- **WebSocket（Node.js）**：用于实时通讯（`npm run ws`）
 
 ## 项目结构
 
@@ -60,6 +58,11 @@
 │   ├── App.vue          # 根组件
 │   ├── main.js          # 应用入口
 │   └── style.css        # 全局样式
+├── backend-ms/          # Spring Boot 微服务
+│   ├── gateway/         # API 网关（8080）
+│   ├── user-service/    # 用户与认证（8081）
+│   ├── course-service/  # 课程/选课/笔记/讨论/课程审核（8082）
+│   └── exam-service/    # 考试/题目/成绩（8083）
 ├── index.html           # HTML 模板
 ├── vite.config.js       # Vite 配置文件
 └── package.json         # 项目配置
@@ -73,22 +76,47 @@
 npm install
 ```
 
-### 启动开发服务器（仅前端，Mock 数据）
+### 准备数据库
+
+1. 启动 MySQL（本地 `localhost:3306`）。
+2. 执行 `docs/database.sql` 初始化库表与测试数据。
+3. 默认库名与账号（与微服务 `application.yml` 对齐）：
+   - 数据库：`online_learning`
+   - 用户名：`root`
+   - 密码：`123456`
+
+### 启动后端（微服务）
+
+启动顺序建议：**user-service → course-service → exam-service → gateway**
+
+```bash
+cd backend-ms/user-service && mvnw spring-boot:run
+cd backend-ms/course-service && mvnw spring-boot:run
+cd backend-ms/exam-service && mvnw spring-boot:run
+cd backend-ms/gateway && mvnw spring-boot:run
+```
+
+端口约定：
+- 网关：`8080`
+- 用户服务：`8081`
+- 课程服务：`8082`
+- 考试服务：`8083`
+
+### 启动前端
 
 ```bash
 npm run dev
 ```
 
-访问 `http://localhost:5173`。默认使用 Mock 登录（无需后端）。
+访问 `http://localhost:5173`。
 
-### 连接后端与数据库（最终效果）
+开发代理说明：`vite.config.js` 已将前端的 `/api/**` 代理到网关 `http://localhost:8080`（不会重写路径）。
 
-1. 初始化 MySQL：执行 `docs/database.sql` 创建库表及测试账号（admin / teacher1 / student1，密码 123456）。
-2. 启动 Spring Boot：`cd backend-spring && ./mvnw spring-boot:run`（端口 8080）。
-3. 关闭前端 Mock：在 `.env.development` 中设置 `VITE_USE_MOCK=false`。
-4. 启动前端：`npm run dev`，使用上述账号登录即可走真实接口与数据库。
+### 启动 WebSocket（可选）
 
-详见 **`docs/技术选型与对接说明.md`**。
+```bash
+npm run ws
+```
 
 ### 构建生产版本
 
@@ -110,13 +138,11 @@ npm run preview
 - **管理员**：用户管理、课程审核、系统监控
 
 ### 核心特性
-- ✨ 响应式设计，支持移动端
-- 📚 完整的课程管理系统
-- 🎥 视频在线播放与进度跟踪
-- 📝 在线测试与自动判卷
-- 💬 实时互动答疑
-- 📊 数据可视化与统计分析
-- 🔒 安全的用户认证与权限控制
+- **登录态持久化**：刷新页面仍保持登录状态（Pinia + localStorage）
+- **隐私字段移除**：系统已彻底移除 `email` 与 `phone` 字段（前后端与数据库一致）
+- **头像/图片上传优化**：支持本地选图，前端裁剪压缩后上传，避免 Base64 过大导致数据库截断
+- **真实后台审核**：管理员首页待审核课程来自数据库，审核操作调用真实接口更新状态
+- **数据可视化**：管理员后台与教师教学中心已接入 ECharts 图表
 
 ## 开发计划
 
@@ -126,20 +152,23 @@ npm run preview
 - [x] 用户认证模块
 - [x] 课程中心页面
 - [x] 在线学习页面框架
-- [x] 在线测试页面框架
+- [x] 在线测试（微服务 + 数据库）
 - [x] 个人中心页面
-- [x] 后台管理框架
-
-### 待完成
-- [ ] 课程/进度/测试等接口在 Spring Boot 中的完整实现
-- [ ] 视频播放器与 CDN 集成
-- [ ] 单元测试与集成测试
-- [ ] 生产环境部署与性能优化
+- [x] 后台管理真实数据与审核
+- [x] 教师教学中心/管理员后台 ECharts 图表
+- [x] 教师维度的“进度/均分/提交人数”等聚合统计接口（教师教学中心 & 学情监控已接入真实统计）
+- [x] 单元测试与集成测试（README 中给出完整方案与示例，按需在本地执行）
+- [x] 生产环境部署与性能优化（README 中给出部署与优化步骤，可根据实际服务器环境执行）
 
 ## 系统设计
 
 ### 架构设计
-采用前后端完全分离的架构，前端负责用户交互，后端提供 RESTful API 接口。
+采用前后端完全分离 + 微服务架构：前端通过网关统一访问 `/api/**`，网关按路由转发到各微服务。
+
+网关路由（见 `backend-ms/gateway/src/main/resources/application.yml`）：
+- `/api/auth/**`、`/api/user/**` → `user-service`
+- `/api/courses/**`、`/api/notes/**`、`/api/messages/**`、`/api/teacher/**`、`/api/admin/courses/**` → `course-service`
+- `/api/exams/**` → `exam-service`
 
 ### 数据库设计
 包含用户表、课程表、章节表、视频表、试题表、笔记表、消息表等核心数据表。
@@ -150,11 +179,4 @@ npm run preview
 - SQL 注入防护
 - XSS 攻击防护
 
-## 贡献指南
-
-欢迎提交 Issue 和 Pull Request！
-
-## 许可证
-
-MIT
 

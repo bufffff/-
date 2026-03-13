@@ -26,9 +26,20 @@ public class MessageService {
 
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
+    /**
+     * 按课程获取讨论 / 答疑消息列表，支持可选分页：
+     * - 未传 page/size 时返回该课程全部消息（兼容旧逻辑）
+     * - 传入 page/size 时只返回对应页的数据
+     */
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> listByCourse(Long courseId) {
-        List<Message> list = messageRepository.findByCourseIdOrderByCreatedAtAsc(courseId);
+    public List<Map<String, Object>> listByCourse(Long courseId, Integer page, Integer size) {
+        List<Message> list;
+        if (page != null && size != null && page >= 0 && size > 0) {
+            var pageable = org.springframework.data.domain.PageRequest.of(page, size);
+            list = messageRepository.findByCourseIdOrderByCreatedAtAsc(courseId, pageable).getContent();
+        } else {
+            list = messageRepository.findByCourseIdOrderByCreatedAtAsc(courseId);
+        }
         Map<Long, User> cache = new HashMap<>();
         return list.stream()
             .map(m -> toDto(m, cache))
@@ -49,16 +60,30 @@ public class MessageService {
     }
 
     /**
-     * 管理员查看最近互动内容（课程讨论 + 私信）
+     * 管理员查看最近互动内容（课程讨论 + 私信），带简单本地缓存：
+     * - 结果保存在内存中 30 秒，降低数据库压力
      */
+    private volatile List<Map<String, Object>> cachedAdminMessages;
+    private volatile long cachedAdminMessagesAt = 0L;
+    private static final long ADMIN_MESSAGES_TTL_MS = 30_000L;
+
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listRecentForAdmin() {
+        long now = System.currentTimeMillis();
+        if (cachedAdminMessages != null && (now - cachedAdminMessagesAt) < ADMIN_MESSAGES_TTL_MS) {
+            return cachedAdminMessages;
+        }
+
         List<Message> list = messageRepository.findTop200ByOrderByCreatedAtDesc();
         Map<Long, User> userCache = new HashMap<>();
         Map<Long, Course> courseCache = new HashMap<>();
-        return list.stream()
+        List<Map<String, Object>> result = list.stream()
             .map(m -> toAdminDto(m, userCache, courseCache))
             .collect(Collectors.toList());
+
+        cachedAdminMessages = result;
+        cachedAdminMessagesAt = now;
+        return result;
     }
 
     /**

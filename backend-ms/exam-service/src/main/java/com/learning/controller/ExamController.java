@@ -101,6 +101,21 @@ public class ExamController {
         return ResponseEntity.ok(examService.getLastRecord(userId, id));
     }
 
+    /**
+     * 教师查看某张试卷的整体情况（提交人数、均分等）
+     */
+    @GetMapping("/{id}/stats")
+    public ResponseEntity<?> getStats(
+        @RequestHeader(value = "Authorization", required = false) String authHeader,
+        @PathVariable Long id
+    ) {
+        String role = getRole(authHeader);
+        if (role == null || (!role.equalsIgnoreCase("teacher") && !role.equalsIgnoreCase("admin"))) {
+            return ResponseEntity.status(403).body(Map.of("message", "无权限访问"));
+        }
+        return ResponseEntity.ok(examService.getExamStats(id));
+    }
+
     private Long getUserId(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             return null;
